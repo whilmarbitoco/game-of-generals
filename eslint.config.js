@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       'dist',
       '.output',
+      '.vercel',
       '.nitro',
       '.tanstack',
       'node_modules',
