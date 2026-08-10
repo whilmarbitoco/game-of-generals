@@ -13,6 +13,7 @@ import {
   rankShortLabel,
   rankStrength,
 } from './pieces'
+import { positionsEqual } from './board'
 import { createDefaultSetup } from './setup'
 import type { ArmySetup, Piece, PieceRank, PlayerColor, Placement, Position } from './types'
 
@@ -84,9 +85,9 @@ describe('getArmyRanks', () => {
 })
 
 describe('makePieceId', () => {
-  it('is a deterministic colour-rank-index triple', () => {
-    expect(makePieceId('RED', 'PRIVATE', 3)).toBe('RED-PRIVATE-3')
-    expect(makePieceId('BLUE', 'FLAG', 0)).toBe('BLUE-FLAG-0')
+  it('is a deterministic colour-index pair', () => {
+    expect(makePieceId('RED', 3)).toBe('RED-3')
+    expect(makePieceId('BLUE', 0)).toBe('BLUE-0')
   })
 })
 
@@ -106,23 +107,64 @@ describe('buildArmy', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('numbers duplicate ranks from zero in placement order', () => {
+  it('numbers pieces by starting square, not by submission order', () => {
+    // Submitted out of board order on purpose: the ids must follow the squares.
     const army = buildArmy(
       setupOf('RED', [
-        { rank: 'PRIVATE', position: at(7, 0) },
-        { rank: 'SPY', position: at(7, 1) },
-        { rank: 'PRIVATE', position: at(7, 2) },
-        { rank: 'SPY', position: at(7, 3) },
         { rank: 'PRIVATE', position: at(7, 4) },
+        { rank: 'SPY', position: at(7, 1) },
+        { rank: 'PRIVATE', position: at(6, 2) },
+        { rank: 'SPY', position: at(7, 3) },
+        { rank: 'PRIVATE', position: at(7, 0) },
       ]),
     )
-    expect(army.map((piece) => piece.id)).toEqual([
-      'RED-PRIVATE-0',
-      'RED-SPY-0',
-      'RED-PRIVATE-1',
-      'RED-SPY-1',
-      'RED-PRIVATE-2',
+    expect(army.map((piece) => [piece.id, piece.position])).toEqual([
+      ['RED-0', at(6, 2)],
+      ['RED-1', at(7, 0)],
+      ['RED-2', at(7, 1)],
+      ['RED-3', at(7, 3)],
+      ['RED-4', at(7, 4)],
     ])
+  })
+
+  /**
+   * The regression test for the leak. A piece id travels in the PUBLIC game
+   * document, so anything rank-shaped inside one is readable by the opponent.
+   */
+  it('never encodes a rank in an id', () => {
+    const ids = [
+      ...buildArmy(createDefaultSetup('RED')),
+      ...buildArmy(createDefaultSetup('BLUE')),
+    ].map((piece) => piece.id)
+
+    for (const rank of ALL_RANKS) {
+      for (const id of ids) {
+        expect(id).not.toContain(rank)
+      }
+    }
+    for (const id of ids) {
+      expect(id).toMatch(/^(RED|BLUE)-\d+$/)
+    }
+  })
+
+  it('gives the same square the same id regardless of what stands on it', () => {
+    // Two different armies over identical squares must be indistinguishable by id.
+    const squares = [at(7, 0), at(7, 1), at(7, 2)]
+    const a = buildArmy(
+      setupOf('RED', [
+        { rank: 'FLAG', position: squares[0]! },
+        { rank: 'SPY', position: squares[1]! },
+        { rank: 'PRIVATE', position: squares[2]! },
+      ]),
+    )
+    const b = buildArmy(
+      setupOf('RED', [
+        { rank: 'PRIVATE', position: squares[0]! },
+        { rank: 'FLAG', position: squares[1]! },
+        { rank: 'SPY', position: squares[2]! },
+      ]),
+    )
+    expect(a.map((p) => p.id)).toEqual(b.map((p) => p.id))
   })
 
   it('stamps ownership and preserves positions and ranks', () => {
@@ -130,10 +172,12 @@ describe('buildArmy', () => {
     for (const piece of army) {
       expect(piece.owner).toBe('RED')
     }
-    for (const [index, placement] of redSetup.placements.entries()) {
-      const piece = army[index]!
-      expect(piece.rank).toBe(placement.rank)
-      expect(piece.position).toEqual(placement.position)
+    // Matched by square, because pieces come back in board order rather than
+    // in the order the placements were submitted.
+    for (const placement of redSetup.placements) {
+      const piece = army.find((candidate) => positionsEqual(candidate.position, placement.position))
+      expect(piece).toBeDefined()
+      expect(piece!.rank).toBe(placement.rank)
     }
   })
 
@@ -221,11 +265,14 @@ describe('getPieceById', () => {
   const pieces = buildArmy(createDefaultSetup('RED'))
 
   it('finds a known piece', () => {
-    expect(getPieceById(pieces, 'RED-FLAG-0')?.rank).toBe('FLAG')
+    // The flag's id is not guessable from its rank — that is the point — so
+    // look it up the way the engine does.
+    const flagId = findFlag(pieces, 'RED')!.id
+    expect(getPieceById(pieces, flagId)?.rank).toBe('FLAG')
   })
 
   it('returns undefined for an unknown id', () => {
-    expect(getPieceById(pieces, 'RED-FLAG-9')).toBeUndefined()
+    expect(getPieceById(pieces, 'RED-999')).toBeUndefined()
     expect(getPieceById(pieces, '')).toBeUndefined()
   })
 })

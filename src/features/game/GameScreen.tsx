@@ -194,9 +194,9 @@ export function GameScreen({ gameId }: GameScreenProps) {
     isMyTurn && !isSubmitting && connection !== 'OFFLINE' && game.status === 'PLAYING'
 
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div className="flex w-full flex-col gap-2 sm:gap-3">
       {/* ------------------------------------------------------- top bar -- */}
-      <div className="flex items-stretch gap-2">
+      <div className="flex items-stretch gap-1.5 sm:gap-2">
         <PlayerPlate
           color={ownColor}
           name={profile?.displayName ?? 'You'}
@@ -257,9 +257,11 @@ export function GameScreen({ gameId }: GameScreenProps) {
       />
 
       {/* ------------------------------------------------------ bottom -- */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ground-800 bg-ground-900 px-3 py-2">
-        <span className="text-xs uppercase tracking-[0.14em] text-ground-500">Selected</span>
-        <span className="font-mono text-sm font-bold text-ground-100">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-ground-800 bg-ground-900 px-2.5 py-2 sm:px-3">
+        <span className="text-[0.625rem] uppercase tracking-[0.14em] text-ground-500 sm:text-xs">
+          Selected
+        </span>
+        <span className="font-mono text-xs font-bold text-ground-100 sm:text-sm">
           {selectedPiece === null
             ? '—'
             : selectedPiece.rank === null
@@ -340,27 +342,29 @@ function PlayerPlate({ color, name, isSelf, isTurn, connected }: PlayerPlateProp
     <Card
       tone={isRed ? 'red' : 'blue'}
       className={cn(
-        'flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-2',
+        'flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-2 py-1.5 sm:gap-1 sm:px-2.5 sm:py-2',
         isTurn ? 'ring-2 ring-select' : 'opacity-80',
       )}
     >
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5">
         <span
           aria-hidden="true"
           className={cn(
-            'size-3 shrink-0 border-2',
+            'size-2.5 shrink-0 border-2 sm:size-3',
             // The same shape language the tokens use.
             isRed
               ? 'rounded-sm border-army-red-ink/40 bg-army-red'
               : 'rounded-full border-army-blue-ink/40 bg-army-blue',
           )}
         />
-        <span className="truncate text-xs font-semibold text-ground-100 sm:text-sm">
+        <span className="truncate text-[0.6875rem] font-semibold text-ground-100 sm:text-sm">
           {name}
-          {isSelf ? <span className="text-ground-400"> (you)</span> : null}
+          {/* "(you)" is the first thing to go when space is tight — the seat is
+              already marked by the ring and by side. */}
+          {isSelf ? <span className="hidden text-ground-400 sm:inline"> (you)</span> : null}
         </span>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1">
         <span className="text-[0.625rem] uppercase tracking-[0.12em] text-ground-400">
           {isRed ? 'Red' : 'Blue'}
         </span>
@@ -383,7 +387,7 @@ interface TurnPlateProps {
 
 function TurnPlate({ isMyTurn, turnNumber, connection, isSubmitting }: TurnPlateProps) {
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center gap-1 px-1">
+    <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 px-0.5 sm:w-auto sm:gap-1 sm:px-1">
       {/* `role="status"` so a screen reader hears the turn change without the
           player having to go looking for it. */}
       <p

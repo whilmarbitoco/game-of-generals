@@ -4,13 +4,26 @@ import type { ArmySetup, Piece, PieceId, PieceRank, PlayerColor } from './types'
 /**
  * Piece identity and army construction.
  *
- * Ids are deterministic (`RED-PRIVATE-3`) rather than random so that the same
- * setup always produces the same state — a precondition for replaying a move
- * log and for testing without stubbing a random source.
+ * PRIVACY — READ BEFORE CHANGING THIS.
+ *
+ * A piece id is written into the PUBLIC game document (`PublicPiece.id`), which
+ * both players can read. It must therefore carry no information about rank.
+ * Ids used to be `RED-PRIVATE-3`, which handed the opponent the entire army —
+ * including the flag's square — through a document the security rules quite
+ * correctly allowed them to read. The private subcollection, the rules and the
+ * visibility projection were all working; the id name defeated all three.
+ *
+ * The invariant now: an id is derived ONLY from data that is already public.
+ * `buildArmy` numbers pieces by their starting square in row-major order, so
+ * the id is a function of the position the opponent can already see, and adds
+ * nothing. Ids stay deterministic — the same setup yields the same state, which
+ * replay and tests depend on — without being derived from rank.
+ *
+ * Never put a rank, or anything ordered by rank, into this string.
  */
 
-export function makePieceId(color: PlayerColor, rank: PieceRank, index: number): PieceId {
-  return `${color}-${rank}-${index}`
+export function makePieceId(color: PlayerColor, index: number): PieceId {
+  return `${color}-${index}`
 }
 
 /** The full multiset of ranks in one army, 21 entries long. */
@@ -25,19 +38,26 @@ export function getArmyRanks(): readonly PieceRank[] {
 /**
  * Turn a validated setup into pieces. Callers must run `validateSetup` first;
  * this function assumes a well-formed army and does not re-check composition.
+ *
+ * Pieces are numbered in row-major order of their STARTING square, never in the
+ * order the client submitted them. Submission order would leak: the default and
+ * random arrangements both emit placements grouped by rank, so `RED-0` would
+ * reliably be the flag. Sorting by a position the opponent can already see
+ * removes the correlation entirely — see the privacy note at the top.
  */
 export function buildArmy(setup: ArmySetup): readonly Piece[] {
-  const nextIndexByRank = new Map<PieceRank, number>()
-  return setup.placements.map((placement) => {
-    const index = nextIndexByRank.get(placement.rank) ?? 0
-    nextIndexByRank.set(placement.rank, index + 1)
-    return {
-      id: makePieceId(setup.color, placement.rank, index),
+  return [...setup.placements]
+    .sort((a, b) =>
+      a.position.row === b.position.row
+        ? a.position.col - b.position.col
+        : a.position.row - b.position.row,
+    )
+    .map((placement, index) => ({
+      id: makePieceId(setup.color, index),
       owner: setup.color,
       rank: placement.rank,
       position: placement.position,
-    }
-  })
+    }))
 }
 
 export function countByRank(ranks: readonly PieceRank[]): Readonly<Record<string, number>> {

@@ -131,7 +131,9 @@ export function WaitingLobby({ gameId }: { gameId: string }) {
         </div>
       </Card>
 
-      <div className="flex items-stretch justify-center gap-3">
+      {/* Seats sit side by side from `sm` up; below that two 10rem cards plus
+          the swords would overflow a 360px screen, so they stack. */}
+      <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row">
         <PlayerSeat
           label="Player 1"
           tone="red"
@@ -139,7 +141,7 @@ export function WaitingLobby({ gameId }: { gameId: string }) {
           connected={seatConnected(game.redPlayerId)}
           self={ownColor === 'RED'}
         />
-        <div className="flex items-center">
+        <div className="flex items-center justify-center">
           <Swords aria-hidden="true" className="size-5 text-ground-500" />
         </div>
         <PlayerSeat
@@ -177,7 +179,7 @@ interface PlayerSeatProps {
 
 function PlayerSeat({ label, tone, name, connected, self, waiting = false }: PlayerSeatProps) {
   return (
-    <Card tone={tone} padded className="flex min-w-40 flex-1 flex-col items-center gap-2">
+    <Card tone={tone} padded className="flex min-w-0 flex-1 flex-col items-center gap-2 sm:min-w-40">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ground-400">{label}</p>
       <p className="max-w-full truncate text-base font-semibold text-ground-100">
         {name}
