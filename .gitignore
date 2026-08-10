@@ -1,0 +1,23 @@
+node_modules
+dist
+.output
+.nitro
+.tanstack
+coverage
+*.local
+.env
+.env.*
+!.env.example
+
+# Firebase service-account private keys. NEVER commit these — anyone holding one
+# has full admin access to the project, bypassing every security rule.
+*firebase-adminsdk*.json
+service-account*.json
+secrets/
+.firebase
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.DS_Store
+src/routeTree.gen.ts
+PROMPT.md
